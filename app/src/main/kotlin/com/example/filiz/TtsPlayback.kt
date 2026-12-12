@@ -39,11 +39,13 @@ data class TtsVoice(
     // tokens.txt her zaman bu asset klasöründe; model ya burada ya da indirilmiş dosyada
     val modelDir: String,
     val modelName: String,
-    // null ise ses her APK'da gelir; değilse çevrimiçi sürümde internetten indirilir,
-    // çevrimdışı sürümde (offline flavor) modeli zaten APK'nın içindedir
+    // Tüm modeller uygulamayla gelir (Play'de install-time "voices" paketi, APK'da içinde).
+    // Adres yalnızca model asset'lerde bulunmazsa yedek olarak indirmek içindir; null = her zaman gömülü.
     val downloadUrl: String? = null,
     val downloadSize: Long = 0L,
-    val sha256: String? = null
+    val sha256: String? = null,
+    // Çok konuşmacılı modelde konuşmacı numarası (sherpa-onnx sid)
+    val speakerId: Int = 0
 )
 
 val TTS_VOICES = listOf(
@@ -93,6 +95,23 @@ val TTS_VOICES = listOf(
         downloadUrl = "https://huggingface.co/csukuangfj/vits-piper-fa_IR-gyro-medium/resolve/main/fa_IR-gyro-medium.onnx",
         downloadSize = 63_122_437L,
         sha256 = "79646f0a1942d8be05562f4103da6470bcf69337e65bd8a1ec95afe1c6a89e6b"
+    ),
+    // Berfin ve Renas aynı Kurmancî modelindeki iki konuşmacı
+    TtsVoice(
+        id = "ku_berfin",
+        label = "Berfin",
+        language = "ku",
+        modelDir = "tts/ku_TR_berfin_renas_medium",
+        modelName = "model.onnx",
+        speakerId = 0
+    ),
+    TtsVoice(
+        id = "ku_renas",
+        label = "Renas",
+        language = "ku",
+        modelDir = "tts/ku_TR_berfin_renas_medium",
+        modelName = "model.onnx",
+        speakerId = 1
     )
 )
 

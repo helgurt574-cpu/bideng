@@ -16,8 +16,8 @@ android {
         applicationId = "app.bideng.reader"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.3.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -49,18 +49,10 @@ android {
         jvmTarget = "17"
     }
 
-    // online: küçük APK, ek sesler uygulama içinden indirilir (Play Store için)
-    // offline: tüm sesler APK'nın içinde, internet gerekmez (elden dağıtım için)
-    flavorDimensions += "dagitim"
-    productFlavors {
-        create("online") {
-            dimension = "dagitim"
-        }
-        create("offline") {
-            dimension = "dagitim"
-            versionNameSuffix = "-offline"
-        }
-    }
+    // Her sürüm tüm seslerle gelir, hiçbir şey indirilmez. Ses modelleri install-time "voices" paketinde:
+    // Play'deki AAB'de ayrı paket olarak kurulur (temel modülün 200 MB sınırı aşılmaz), elden dağıtılan
+    // evrensel APK'da (packageReleaseUniversalApk) içine gömülür. Önce: prepare_app_resources.py android
+    assetPacks += listOf(":voices")
 
     buildTypes {
         getByName("release") {

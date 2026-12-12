@@ -24,8 +24,16 @@ kaynağında belirtilir. Voice models come from the Piper project; see each mode
 | Kareem (low / medium) | Arapça | https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem |
 | Amir (medium) | Farsça | https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR/amir/medium |
 | Gyro (medium) | Farsça | https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR/gyro/medium |
+| Berfin, Renas (medium) | Kurmancî | https://huggingface.co/rhasspy/piper-voices/tree/main/ku/ku_TR/berfin_renas/medium |
 
 Sherpa-onnx biçimine dönüştürülmüş kopyalar: https://huggingface.co/csukuangfj
+
+**Kurmancî sesler (Berfin, Renas):** rojanu tarafından eğitilmiştir, lisansı
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)'dır: atıf yapılarak yalnızca ticari olmayan amaçla
+kullanılabilir (temel model Blizzard 2013 Lessac verisinden türetilmiştir). Bideng ücretsizdir ve reklam içermez.
+Model değiştirilmeden kullanılır; yalnızca sherpa-onnx'in okuduğu üst veri eklenir. Model kartı:
+`app/src/main/assets/tts/ku_TR_berfin_renas_medium/MODEL_CARD`.
+*The Kurmanji voices are by rojanu, licensed CC BY-NC 4.0 (non-commercial use with attribution).*
 
 ## Belge okuma ve karakter tanıma / Document parsing and OCR
 

@@ -95,6 +95,12 @@ class OfflineTtsReader(
             if (voice.id == value.id && prepared) return
             generation.incrementAndGet()
             resetAudio(resume = false)
+            // Berfin ↔ Renas: aynı model, yalnızca konuşmacı numarası değişir; model yeniden yüklenmez
+            if (prepared && voice.modelDir == value.modelDir && voice.modelName == value.modelName) {
+                voice = value
+                onRange(-1, -1)
+                return
+            }
             runCatching { track?.release() }
             runCatching { tts?.release() }
             track = null
@@ -120,6 +126,7 @@ class OfflineTtsReader(
                 if (released || id != generation.get()) return@runCatching
 
                 val engine = tts ?: return@runCatching
+                val speakerId = voice.speakerId
                 onStatus("Ses hazırlanıyor...")
                 val localTrack = track ?: return@runCatching
                 runCatching { localTrack.play() }
@@ -160,7 +167,7 @@ class OfflineTtsReader(
                     )
                     engine.generateWithConfigAndCallback(
                         text = segment.text,
-                        config = GenerationConfig(silenceScale = 0.0f, speed = speed),
+                        config = GenerationConfig(silenceScale = 0.0f, speed = speed, sid = speakerId),
                         callback = callback
                     )
                 }

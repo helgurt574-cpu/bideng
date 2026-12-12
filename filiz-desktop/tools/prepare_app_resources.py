@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Masaüstü kurulum paketine gömülecek dosyaları hazırlar (tamamen çevrimdışı çalışma için).
 
-build/app-resources/common/tts/      -> ortak espeak-ng verisi + 5 ses (model.onnx + tokens.txt)
+build/app-resources/common/tts/      -> ortak espeak-ng verisi + 6 ses modeli (model.onnx + tokens.txt;
+                                        Kurmancî modeli Berfin ve Renas'ı birlikte taşır)
 build/app-resources/common/tessdata/ -> taranmış PDF için OCR dil verileri (Türkçe, İngilizce, Arapça, Farsça)
 build/app-resources/<os>/sherpa-native/ -> o işletim sistemine ait sherpa-onnx JNI + onnxruntime kütüphaneleri
 
 Kullanım: python3 tools/prepare_app_resources.py <windows|macos|macos-intel|linux> [--smoke-test | --smoke-only]
+          python3 tools/prepare_app_resources.py android   (Android ses paketi: voices/src/main/assets/tts)
 macos = Apple Silicon (arm64), macos-intel = Intel Mac (x86_64); ikisi de build/app-resources/macos/ altına yazılır.
 Yalnızca derleme sırasında internet gerekir; kurulan uygulama hiçbir şey indirmez.
 """
@@ -50,6 +52,15 @@ DOWNLOADED_VOICES = [
      "79646f0a1942d8be05562f4103da6470bcf69337e65bd8a1ec95afe1c6a89e6b"),
 ]
 
+# Kurmancî (Berfin = konuşmacı 0, Renas = 1). sherpa-onnx'e dönüştürülmüş kopyası yok: Piper'ın özgün modeline
+# sherpa-onnx'in okuduğu üst veri eklenir (diğer seslerdeki anahtarların aynısı). CC BY-NC 4.0: ticari kullanım yok.
+KURMANJI_DIR = "ku_TR_berfin_renas_medium"
+KURMANJI_URL = ("https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+                "ku/ku_TR/berfin_renas/medium/ku_TR-berfin_renas-medium.onnx")
+KURMANJI_SHA256 = "bc0b2cf086f9a33ca1d7ca2ca80b6f35f8917d0c89afe4a645c5b9d56ac355c4"
+KURMANJI_METADATA = {"model_type": "vits", "comment": "piper", "language": "Kurdish", "voice": "ku",
+                     "has_espeak": "1", "n_speakers": "2", "sample_rate": "22050"}
+
 # Tesseract LSTM modelleri (tessdata_best 4.1.0); OCR yerel kütüphaneleri Gradle'dan gelir (org.bytedeco:tesseract)
 TESSDATA = "https://github.com/tesseract-ocr/tessdata_best/raw/4.1.0"
 OCR_LANGUAGES = [
@@ -84,6 +95,53 @@ def download(url: str, target: Path, expected_sha256: str | None = None) -> Path
     return target
 
 
+def _protobuf_field(tag: int, data: bytes) -> bytes:
+    length = bytearray()
+    n = len(data)
+    while True:
+        length.append((n & 0x7F) | (0x80 if n > 0x7F else 0))
+        n >>= 7
+        if not n:
+            return bytes([tag]) + bytes(length) + data
+
+
+def kurmanji_model() -> Path:
+    """Özgün Piper modeli + metadata_props (ModelProto alan 14). Protobuf'ta alan sırası serbest olduğundan
+    kayıtlar dosyanın sonuna eklenir; onnx paketi gerekmez ve sonuç her derlemede aynıdır."""
+    converted = CACHE / f"{KURMANJI_DIR}.onnx"
+    original = download(KURMANJI_URL, CACHE / "piper" / f"{KURMANJI_DIR}.onnx", KURMANJI_SHA256)
+    metadata = b"".join(
+        _protobuf_field(0x72, _protobuf_field(0x0A, key.encode()) + _protobuf_field(0x12, value.encode()))
+        for key, value in KURMANJI_METADATA.items()
+    )
+    if not converted.exists() or converted.stat().st_size != original.stat().st_size + len(metadata):
+        partial = converted.with_suffix(".part")
+        with open(original, "rb") as source, open(partial, "wb") as output:
+            shutil.copyfileobj(source, output, 1 << 20)
+            output.write(metadata)
+        partial.replace(converted)
+    return converted
+
+
+def voice_models() -> list[tuple[str, Path]]:
+    """İndirilen ses modelleri: (asset klasörü, model.onnx). Fahrettin depoda durur."""
+    models = [(directory, download(url, CACHE / f"{directory}.onnx", expected))
+              for directory, url, expected in DOWNLOADED_VOICES]
+    return models + [(KURMANJI_DIR, kurmanji_model())]
+
+
+def prepare_android() -> None:
+    """Android'in install-time ses paketi (voices modülü): Play'deki AAB'de ve evrensel APK'da tüm sesler gelir."""
+    target = REPO / "voices" / "src" / "main" / "assets" / "tts"
+    if target.exists():
+        shutil.rmtree(target)
+    for directory, model in voice_models():
+        (target / directory).mkdir(parents=True)
+        shutil.copy2(model, target / directory / "model.onnx")
+    total = sum(f.stat().st_size for f in target.rglob("*") if f.is_file())
+    print(f"hazır: {target} ({total / 1_048_576:.0f} MB)")
+
+
 def prepare_voices() -> None:
     tts = OUT / "common" / "tts"
     if tts.exists():
@@ -95,8 +153,7 @@ def prepare_voices() -> None:
     fahrettin.mkdir()
     shutil.copy2(ANDROID_TTS / "tr_TR_fahrettin_medium" / "model.onnx", fahrettin / "model.onnx")
     shutil.copy2(ANDROID_TTS / "tr_TR_fahrettin_medium" / "tokens.txt", fahrettin / "tokens.txt")
-    for directory, url, expected in DOWNLOADED_VOICES:
-        model = download(url, CACHE / f"{directory}.onnx", expected)
+    for directory, model in voice_models():
         voice_dir = tts / directory
         voice_dir.mkdir()
         shutil.copy2(model, voice_dir / "model.onnx")
@@ -153,6 +210,9 @@ def main() -> None:
     # Windows konsolu (cp1252) Türkçe karakterleri yazamıyor
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["android"]:
+        prepare_android()
+        return
     if len(sys.argv) < 2 or sys.argv[1] not in SHERPA_NATIVE_JARS:
         raise SystemExit(__doc__)
     target_os = sys.argv[1]

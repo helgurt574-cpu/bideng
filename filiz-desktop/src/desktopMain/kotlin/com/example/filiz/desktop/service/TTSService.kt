@@ -46,7 +46,8 @@ object TTSService : SpeechEngine {
     // Yoksa önceki okumanın generate() çağrısı sürerken yeni okuma motoru kullanır ya da siler ve uygulama çöker.
     private val engineLock = Any()
     private val muteOutput = System.getenv("BIDENG_SELFTEST_MUTE") != null
-    private var engineVoiceId: String? = null
+    // Berfin ve Renas aynı modeldedir (yalnızca konuşmacı numarası farklı); aralarında geçişte model yeniden yüklenmez
+    private var engineModelDir: String? = null
     private var currentLine: SourceDataLine? = null
     private var defaultSleepTimerMinutes: Int? = 30
     var playbackState by mutableStateOf(TtsPlaybackState())
@@ -132,7 +133,7 @@ object TTSService : SpeechEngine {
                 val audio = synchronized(engineLock) {
                     if (!isActive(session)) return@synchronized null
                     engineFor(voice, appHome, model, tokens, espeak)
-                        .generate(segment.text.toTtsArgument(), 0, currentSpeed.coerceIn(0.5f, 2.0f))
+                        .generate(segment.text.toTtsArgument(), voice.speakerId, currentSpeed.coerceIn(0.5f, 2.0f))
                 } ?: break
                 if (!isActive(session)) break
                 if (audio.samples.isNotEmpty()) {
@@ -174,7 +175,7 @@ object TTSService : SpeechEngine {
         synchronized(engineLock) {
             runCatching { engine?.release() }
             engine = null
-            engineVoiceId = null
+            engineModelDir = null
         }
     }
 
@@ -236,7 +237,7 @@ object TTSService : SpeechEngine {
 
     /** Yalnızca [engineLock] tutulurken çağrılır. */
     private fun engineFor(voice: EmbeddedVoice, appHome: File, model: File, tokens: File, espeak: File): OfflineTts {
-        engine?.takeIf { engineVoiceId == voice.id }?.let { return it }
+        engine?.takeIf { engineModelDir == voice.modelDir }?.let { return it }
         engine?.release()
         engine = null
         // Paketteki yerel kütüphaneler (onnxruntime + sherpa-onnx-jni) bu klasörden yüklenir
@@ -261,7 +262,7 @@ object TTSService : SpeechEngine {
             .build()
         return OfflineTts(config).also {
             engine = it
-            engineVoiceId = voice.id
+            engineModelDir = voice.modelDir
         }
     }
 
@@ -457,7 +458,9 @@ private data class EmbeddedVoice(
     val label: String,
     val language: String,
     val modelDir: String,
-    val modelName: String
+    val modelName: String,
+    // Çok konuşmacılı modelde konuşmacı numarası (sherpa-onnx sid)
+    val speakerId: Int = 0
 )
 
 private val EMBEDDED_VOICES = listOf(
@@ -465,7 +468,9 @@ private val EMBEDDED_VOICES = listOf(
     EmbeddedVoice(id = "dfki", label = "DFKI", language = "tr", modelDir = "tts/tr_TR_dfki_medium", modelName = "model.onnx"),
     EmbeddedVoice(id = "ar_kareem_low", label = "Arapça - Kareem", language = "ar", modelDir = "tts/vits-piper-ar_JO-kareem-low", modelName = "model.onnx"),
     EmbeddedVoice(id = "fa_amir", label = "Farsça - Amir", language = "fa", modelDir = "tts/vits-piper-fa_IR-amir-medium", modelName = "model.onnx"),
-    EmbeddedVoice(id = "fa_gyro", label = "Farsça - Gyro", language = "fa", modelDir = "tts/vits-piper-fa_IR-gyro-medium", modelName = "model.onnx")
+    EmbeddedVoice(id = "fa_gyro", label = "Farsça - Gyro", language = "fa", modelDir = "tts/vits-piper-fa_IR-gyro-medium", modelName = "model.onnx"),
+    EmbeddedVoice(id = "ku_berfin", label = "Kurmancî - Berfin", language = "ku", modelDir = "tts/ku_TR_berfin_renas_medium", modelName = "model.onnx", speakerId = 0),
+    EmbeddedVoice(id = "ku_renas", label = "Kurmancî - Renas", language = "ku", modelDir = "tts/ku_TR_berfin_renas_medium", modelName = "model.onnx", speakerId = 1)
 )
 
 private val DEFAULT_EMBEDDED_VOICE = EMBEDDED_VOICES.first()

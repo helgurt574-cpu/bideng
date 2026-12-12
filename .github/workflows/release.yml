@@ -81,7 +81,7 @@ jobs:
         if: startsWith(matrix.target, 'macos')
         run: codesign --force --sign - filiz-desktop/build/app-resources/macos/sherpa-native/*.dylib
 
-      - name: Ses denemesi (5 ses; Türkçe, Arapça, Farsça)
+      - name: Ses denemesi (7 ses; Türkçe, Kurmancî, Arapça, Farsça)
         run: python filiz-desktop/tools/prepare_app_resources.py ${{ matrix.target }} --smoke-only
 
       - name: Belge okuma testleri (taranmış PDF / OCR dahil)

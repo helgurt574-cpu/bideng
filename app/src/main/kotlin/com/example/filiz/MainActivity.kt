@@ -2894,9 +2894,9 @@ class MainActivity : Activity() {
         }
         list.addView(textOf(
             tr(
-                "İndirilen sesler internet olmadan da çalışır.",
-                "Dengên daxistî bê înternetê jî dixebitin.",
-                "الأصوات التي تم تنزيلها تعمل دون إنترنت."
+                "Tüm sesler uygulamayla gelir ve internet olmadan çalışır.",
+                "Hemû deng bi sepanê re tên û bê înternetê dixebitin.",
+                "جميع الأصوات مضمّنة في التطبيق وتعمل دون إنترنت."
             ),
             12.5f,
             palette.mutedText
@@ -2912,6 +2912,7 @@ class MainActivity : Activity() {
     private fun voiceLanguageName(voice: TtsVoice): String = when (voice.language) {
         "ar" -> tr("Arapça", "Erebî", "العربية")
         "fa" -> tr("Farsça", "Farisî", "الفارسية")
+        "ku" -> tr("Kurmancî", "Kurmancî", "الكرمانجية")
         else -> tr("Türkçe", "Tirkî", "التركية")
     }
 

@@ -9,7 +9,7 @@ on:
       tag:
         description: "Release etiketi"
         required: true
-        default: "v1.2.0"
+        default: "v1.3.0"
 
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
           "Kurulum klasörü: $root"
           $models = Get-ChildItem $root -Recurse -Filter model.onnx
           $models | ForEach-Object { "{0}  {1:N0} MB" -f $_.FullName, ($_.Length / 1MB) }
-          if ($models.Count -lt 5) { throw "5 ses modeli bekleniyordu, bulunan: $($models.Count)" }
+          if ($models.Count -lt 6) { throw "6 ses modeli bekleniyordu, bulunan: $($models.Count)" }
           $res = $models[0].Directory.Parent.Parent.FullName
           "RES=$res" | Out-File -Append $env:GITHUB_ENV
           "APPEXE=$($app.FullName)" | Out-File -Append $env:GITHUB_ENV
@@ -69,10 +69,10 @@ jobs:
           if ($p.HasExited) { throw "Bideng 30 saniye içinde kapandı (çıkış kodu $($p.ExitCode))" }
           "Bideng çalışıyor (PID $($p.Id))"
           Stop-Process $p.Id -Force
-      - name: Uygulamayı uçtan uca dene (belge aç, 5 sesle oku, zorlama)
+      - name: Uygulamayı uçtan uca dene (belge aç, 7 sesle oku, zorlama)
         shell: pwsh
         run: |
-          foreach ($doc in "bideng-test.pdf", "bideng-test.docx", "farsca-test.txt", "taranmis.pdf", "taranmis-farsca.pdf") {
+          foreach ($doc in "bideng-test.pdf", "bideng-test.docx", "farsca-test.txt", "kurmanci-test.txt", "taranmis.pdf", "taranmis-farsca.pdf") {
             $home2 = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\bh-$doc"
             $env:BIDENG_HOME = $home2.FullName
             $env:BIDENG_SELFTEST = (Resolve-Path "filiz-desktop/src/desktopTest/resources/testdocs/$doc").Path
@@ -101,7 +101,7 @@ jobs:
           sudo apt-get install -y -qq ./dl/*.deb xvfb
           dpkg -s bideng | grep -E "^Status|^Version"
           dpkg -L bideng | grep -E "model.onnx|bin/Bideng|\.desktop"
-          [ "$(find /opt/bideng -name model.onnx | wc -l)" -eq 5 ]
+          [ "$(find /opt/bideng -name model.onnx | wc -l)" -eq 6 ]
           ls -la /usr/share/applications/bideng.desktop /usr/bin/bideng
       - name: Kurulu seslerle ses üret (.deb)
         run: |
@@ -114,15 +114,15 @@ jobs:
           code=$?
           tail -20 app.log
           [ $code -eq 124 ] && echo "Bideng 30 saniye çalıştı" || { echo "Bideng erken kapandı: $code"; exit 1; }
-      - name: Uygulamayı uçtan uca dene (.deb; belge aç, 5 sesle oku, zorlama)
+      - name: Uygulamayı uçtan uca dene (.deb; belge aç, 7 sesle oku, zorlama)
         run: |
           D=filiz-desktop/src/desktopTest/resources/testdocs
-          BIDENG_SELFTEST_MUTE=1 xvfb-run -a filiz-desktop/tools/selftest_package.sh /opt/bideng/bin/Bideng $D/bideng-test.pdf $D/bideng-test.docx $D/farsca-test.txt $D/taranmis.pdf $D/taranmis-farsca.pdf
+          BIDENG_SELFTEST_MUTE=1 xvfb-run -a filiz-desktop/tools/selftest_package.sh /opt/bideng/bin/Bideng $D/bideng-test.pdf $D/bideng-test.docx $D/farsca-test.txt $D/kurmanci-test.txt $D/taranmis.pdf $D/taranmis-farsca.pdf
       - name: AppImage — içerik ve başlatma
         run: |
           chmod +x dl/*.AppImage
           cd dl && ./*.AppImage --appimage-extract >/dev/null && cd ..
-          [ "$(find dl/squashfs-root -name model.onnx | wc -l)" -eq 5 ]
+          [ "$(find dl/squashfs-root -name model.onnx | wc -l)" -eq 6 ]
           ls dl/squashfs-root/AppRun dl/squashfs-root/bideng.desktop dl/squashfs-root/bideng.png
           set +e
           xvfb-run -a timeout 30 ./dl/*.AppImage --appimage-extract-and-run > appimage.log 2>&1
@@ -156,7 +156,7 @@ jobs:
           cp -R /Volumes/Bideng/Bideng.app /Applications/
           hdiutil detach /Volumes/Bideng
           N=$(find /Applications/Bideng.app -name model.onnx | wc -l | tr -d ' ')
-          echo "model sayısı: $N"; [ "$N" -eq 5 ]
+          echo "model sayısı: $N"; [ "$N" -eq 6 ]
       - name: Kurulu seslerle ses üret
         run: |
           R=/Applications/Bideng.app/Contents/app/resources
@@ -169,7 +169,7 @@ jobs:
           sleep 30
           tail -20 app.log
           kill -0 $PID && echo "Bideng 30 saniye çalıştı" && kill $PID
-      - name: Uygulamayı uçtan uca dene (belge aç, 5 sesle oku, zorlama)
+      - name: Uygulamayı uçtan uca dene (belge aç, 7 sesle oku, zorlama)
         run: |
           D=filiz-desktop/src/desktopTest/resources/testdocs
-          BIDENG_SELFTEST_MUTE=1 filiz-desktop/tools/selftest_package.sh /Applications/Bideng.app/Contents/MacOS/Bideng $D/bideng-test.pdf $D/bideng-test.docx $D/farsca-test.txt $D/taranmis.pdf $D/taranmis-farsca.pdf
+          BIDENG_SELFTEST_MUTE=1 filiz-desktop/tools/selftest_package.sh /Applications/Bideng.app/Contents/MacOS/Bideng $D/bideng-test.pdf $D/bideng-test.docx $D/farsca-test.txt $D/kurmanci-test.txt $D/taranmis.pdf $D/taranmis-farsca.pdf

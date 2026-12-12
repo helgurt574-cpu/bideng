@@ -121,6 +121,7 @@ class Strings(val language: UiLanguage) {
     fun voiceLanguage(code: String) = when (code) {
         "ar" -> t("Arapça", "Erebî", "العربية")
         "fa" -> t("Farsça", "Farisî", "الفارسية")
+        "ku" -> t("Kurmancî", "Kurmancî", "الكرمانجية")
         else -> t("Türkçe", "Tirkî", "التركية")
     }
     val languageTitle get() = t("Arayüz dili", "Zimanê navrûyê", "لغة الواجهة")
